@@ -5,7 +5,7 @@ from pathlib import Path
 from sibline.core import (
     COIN, HALVING_INTERVAL, INITIAL_REWARD, MAX_SUPPLY, canonical,
     genesis, mine_block, new_wallet, subsidy, validate_chain,
-    create_signed_transaction, verify_transaction,
+    create_signed_transaction, verify_transaction, state_at,
 )
 
 
@@ -33,6 +33,17 @@ class CoreTests(unittest.TestCase):
         block = mine_block(chain, [], miner)
         chain.append(block)
         self.assertTrue(validate_chain(chain)[0])
+
+    def test_fees_do_not_count_as_new_issuance(self):
+        miner, private = new_wallet()
+        recipient, _ = new_wallet()
+        chain = [genesis()]
+        chain.append(mine_block(chain, [], miner))
+        tx = create_signed_transaction(private, recipient, COIN, 12345)
+        chain.append(mine_block(chain, [tx], miner))
+        balances, issued = state_at(chain)
+        self.assertEqual(issued, subsidy(1) + subsidy(2))
+        self.assertEqual(balances[recipient], COIN)
 
     def test_tampering_is_detected(self):
         _, _ = new_wallet()
