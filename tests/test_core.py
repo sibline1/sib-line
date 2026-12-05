@@ -1,0 +1,48 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from sibline.core import (
+    COIN, HALVING_INTERVAL, INITIAL_REWARD, MAX_SUPPLY, canonical,
+    genesis, mine_block, new_wallet, subsidy, validate_chain,
+    create_signed_transaction, verify_transaction,
+)
+
+
+class CoreTests(unittest.TestCase):
+    def test_supply_schedule(self):
+        self.assertEqual(subsidy(1), 50 * COIN)
+        self.assertEqual(subsidy(HALVING_INTERVAL), 25 * COIN)
+        self.assertEqual(subsidy(HALVING_INTERVAL * 2), 12 * COIN + COIN // 2)
+        self.assertLessEqual(INITIAL_REWARD * HALVING_INTERVAL * 2, MAX_SUPPLY)
+
+    def test_wallet_signature(self):
+        address, private = new_wallet()
+        _, recipient_private = new_wallet()
+        recipient, _ = new_wallet()
+        tx = create_signed_transaction(private, recipient, 2 * COIN, 100)
+        self.assertEqual(tx["sender"], address)
+        self.assertTrue(verify_transaction(tx))
+        tx["amount"] += 1
+        self.assertFalse(verify_transaction(tx))
+
+    def test_mined_block_validates(self):
+        _, private = new_wallet()
+        miner, _ = new_wallet()
+        chain = [genesis()]
+        block = mine_block(chain, [], miner)
+        chain.append(block)
+        self.assertTrue(validate_chain(chain)[0])
+
+    def test_tampering_is_detected(self):
+        _, _ = new_wallet()
+        _, miner_private = new_wallet()
+        miner, _ = new_wallet()
+        chain = [genesis()]
+        chain.append(mine_block(chain, [], miner))
+        chain[1]["transactions"][0]["amount"] += 1
+        self.assertFalse(validate_chain(chain)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
