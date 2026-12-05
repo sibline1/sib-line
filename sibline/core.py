@@ -132,8 +132,11 @@ def validate_transaction(tx: dict[str, Any], balances: dict[str, int],
             return (
                 set(tx) == {"sender", "recipient", "amount", "fee", "signature"}
                 and tx["sender"] == "COINBASE"
+                and type(tx["fee"]) is int
                 and tx["fee"] == 0
-                and int(tx["amount"]) > 0
+                and type(tx["amount"]) is int
+                and tx["amount"] > 0
+                and tx["signature"] == ""
                 and isinstance(tx["recipient"], str)
                 and len(tx["recipient"]) == 64
                 and len(bytes.fromhex(tx["recipient"])) == 32
@@ -141,8 +144,13 @@ def validate_transaction(tx: dict[str, Any], balances: dict[str, int],
         required = {"sender", "recipient", "amount", "fee", "nonce", "signature"}
         if set(tx) != required or not verify_transaction(tx):
             return False
-        amount, fee = int(tx["amount"]), int(tx["fee"])
-        if amount <= 0 or fee < 0 or len(tx["recipient"]) != 64 or len(bytes.fromhex(tx["recipient"])) != 32 or not isinstance(tx["nonce"], str) or not tx["nonce"]:
+        if type(tx["amount"]) is not int or type(tx["fee"]) is not int:
+            return False
+        amount, fee = tx["amount"], tx["fee"]
+        if (amount <= 0 or fee < 0 or not isinstance(tx["recipient"], str)
+                or len(tx["recipient"]) != 64
+                or len(bytes.fromhex(tx["recipient"])) != 32
+                or not isinstance(tx["nonce"], str) or len(tx["nonce"]) != 32):
             return False
         txid = transaction_id(tx)
         if txid in seen or balances.get(tx["sender"], 0) < amount + fee:
@@ -166,8 +174,10 @@ def validate_chain(chain: list[dict[str, Any]]) -> tuple[bool, str]:
         try:
             block_hash = block["hash"]
             unhashed = {k: v for k, v in block.items() if k != "hash"}
-            if block["height"] != expected_height:
+            if type(block["height"]) is not int or block["height"] != expected_height:
                 return False, f"Wrong height at block {expected_height}"
+            if type(block["nonce"]) is not int or block["nonce"] < 0:
+                return False, f"Invalid nonce at height {expected_height}"
             if block["previous_hash"] != previous["hash"]:
                 return False, f"Broken previous-hash link at block {expected_height}"
             if (not isinstance(block["timestamp"], int)
