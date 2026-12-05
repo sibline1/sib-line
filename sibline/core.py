@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -136,11 +137,11 @@ def validate_transaction(tx: dict[str, Any], balances: dict[str, int],
                 and isinstance(tx["recipient"], str)
                 and len(tx["recipient"]) == 64
             )
-        required = {"sender", "recipient", "amount", "fee", "signature"}
+        required = {"sender", "recipient", "amount", "fee", "nonce", "signature"}
         if set(tx) != required or not verify_transaction(tx):
             return False
         amount, fee = int(tx["amount"]), int(tx["fee"])
-        if amount <= 0 or fee < 0 or len(tx["recipient"]) != 64:
+        if amount <= 0 or fee < 0 or len(tx["recipient"]) != 64 or len(bytes.fromhex(tx["recipient"])) != 32 or not isinstance(tx["nonce"], str) or not tx["nonce"]:
             return False
         txid = transaction_id(tx)
         if txid in seen or balances.get(tx["sender"], 0) < amount + fee:
@@ -237,7 +238,7 @@ def create_signed_transaction(private_hex: str, recipient: str,
     ).hex()
     tx: dict[str, Any] = {
         "sender": sender, "recipient": recipient,
-        "amount": int(amount), "fee": int(fee), "signature": "",
+        "amount": int(amount), "fee": int(fee), "nonce": secrets.token_hex(16), "signature": "",
     }
     tx["signature"] = sign_transaction(private_hex, tx)
     return tx
