@@ -19,10 +19,10 @@ def to_units(value: str) -> int:
     try:
         amount = Decimal(value)
     except InvalidOperation as exc:
-        raise SystemExit(f\"Invalid SIB amount: {value}\") from exc
+        raise SystemExit(f"Invalid SIB amount: {value}") from exc
     scaled = amount * COIN
     if not amount.is_finite() or amount <= 0 or scaled != scaled.to_integral_value():
-        raise SystemExit(\"Amount must be positive and have at most 8 decimal places.\")
+        raise SystemExit("Amount must be positive and have at most 8 decimal places.")
     return int(scaled)
 
 
