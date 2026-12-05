@@ -46,6 +46,35 @@ class NodeProtocolTests(unittest.TestCase):
                 "type": "chain", "blocks": [{"height": 0}],
             }, None))
 
+    def test_requires_handshake_before_accepting_peer_chain(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                chain_file = root / "chain.json"
+                mempool_file = root / "mempool.json"
+                local = [genesis()]
+                from sibline.core import save_json
+                save_json(chain_file, local)
+                node = Node(chain_file=chain_file, mempool_file=mempool_file)
+                miner, _ = new_wallet()
+                candidate = local + [mine_block(local, [], miner)]
+                server = await asyncio.start_server(node._handle_peer, "127.0.0.1", 0)
+                port = server.sockets[0].getsockname()[1]
+                reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                await reader.readline()  # server hello
+                await reader.readline()  # server chain
+                writer.write((json.dumps({"type": "chain", "blocks": candidate}) + "\\n").encode())
+                await writer.drain()
+                await reader.read()
+                writer.close()
+                await writer.wait_closed()
+                server.close()
+                await server.wait_closed()
+                self.assertEqual(len(node.chain()), 1)
+
+        import json
+        asyncio.run(scenario())
+
 
 if __name__ == "__main__":
     unittest.main()
