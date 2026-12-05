@@ -15,13 +15,14 @@ from .core import (
 )
 
 
-def to_units(value: str) -> int:
+def to_units(value: str, allow_zero: bool = False) -> int:
     try:
         amount = Decimal(value)
     except InvalidOperation as exc:
         raise SystemExit(f"Invalid SIB amount: {value}") from exc
     scaled = amount * COIN
-    if not amount.is_finite() or amount <= 0 or scaled != scaled.to_integral_value():
+    if (not amount.is_finite() or amount < 0 or (amount == 0 and not allow_zero)
+            or scaled != scaled.to_integral_value()):
         raise SystemExit("Amount must be positive and have at most 8 decimal places.")
     return int(scaled)
 
