@@ -96,6 +96,26 @@ class CoreTests(unittest.TestCase):
         chain[1]["unexpected"] = True
         self.assertFalse(validate_chain(chain)[0])
 
+    def test_mining_respects_transaction_count_limit(self):
+        from sibline.core import MAX_BLOCK_TRANSACTIONS
+        miner, _ = new_wallet()
+        block = mine_block([genesis()], [{}] * (MAX_BLOCK_TRANSACTIONS + 50), miner)
+        self.assertEqual(len(block["transactions"]), 1)
+
+    def test_chain_rejects_oversized_block_before_hash_check(self):
+        from sibline.core import MAX_BLOCK_BYTES
+        miner, _ = new_wallet()
+        chain = [genesis(), mine_block([genesis()], [], miner)]
+        chain[1]["transactions"].append({"oversized": "x" * MAX_BLOCK_BYTES})
+        self.assertFalse(validate_chain(chain)[0])
+
+    def test_chain_rejects_excessive_transaction_count(self):
+        from sibline.core import MAX_BLOCK_TRANSACTIONS
+        miner, _ = new_wallet()
+        chain = [genesis(), mine_block([genesis()], [], miner)]
+        chain[1]["transactions"] = [{}] * (MAX_BLOCK_TRANSACTIONS + 1)
+        self.assertFalse(validate_chain(chain)[0])
+
 
 if __name__ == "__main__":
     unittest.main()
