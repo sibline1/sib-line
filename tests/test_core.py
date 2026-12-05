@@ -54,6 +54,19 @@ class CoreTests(unittest.TestCase):
         from sibline.core import validate_transaction
         self.assertFalse(validate_transaction(tx, {}, set()))
 
+    def test_confirmed_transaction_cannot_be_mined_again(self):
+        miner, private = new_wallet()
+        recipient, _ = new_wallet()
+        chain = [genesis()]
+        chain.append(mine_block(chain, [], miner))
+        tx = create_signed_transaction(private, recipient, COIN, 0)
+        chain.append(mine_block(chain, [tx], miner))
+        chain.append(mine_block(chain, [], miner))
+        replay_block = mine_block(chain, [tx], miner)
+        self.assertEqual(len(replay_block["transactions"]), 1)
+        chain.append(replay_block)
+        self.assertTrue(validate_chain(chain)[0])
+
     def test_tampering_is_detected(self):
         _, _ = new_wallet()
         _, miner_private = new_wallet()
