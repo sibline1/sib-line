@@ -116,6 +116,22 @@ class CoreTests(unittest.TestCase):
         chain[1]["transactions"] = [{}] * (MAX_BLOCK_TRANSACTIONS + 1)
         self.assertFalse(validate_chain(chain)[0])
 
+    def test_transaction_builder_rejects_non_positive_amount(self):
+        _, private = new_wallet()
+        recipient, _ = new_wallet()
+        for amount in (0, -1, 1.5, True):
+            with self.subTest(amount=amount):
+                with self.assertRaises(ValueError):
+                    create_signed_transaction(private, recipient, amount, 0)
+
+    def test_transaction_builder_rejects_invalid_fee(self):
+        _, private = new_wallet()
+        recipient, _ = new_wallet()
+        for fee in (-1, 1.5, True):
+            with self.subTest(fee=fee):
+                with self.assertRaises(ValueError):
+                    create_signed_transaction(private, recipient, COIN, fee)
+
 
 if __name__ == "__main__":
     unittest.main()
