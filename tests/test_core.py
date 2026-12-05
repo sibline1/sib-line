@@ -5,7 +5,7 @@ from pathlib import Path
 from sibline.core import (
     COIN, HALVING_INTERVAL, INITIAL_REWARD, MAX_SUPPLY, canonical,
     genesis, mine_block, new_wallet, subsidy, validate_chain,
-    create_signed_transaction, verify_transaction, state_at,
+    create_signed_transaction, verify_transaction, state_at, sign_transaction,
 )
 
 
@@ -44,6 +44,15 @@ class CoreTests(unittest.TestCase):
         balances, issued = state_at(chain)
         self.assertEqual(issued, subsidy(1) + subsidy(2))
         self.assertEqual(balances[recipient], COIN)
+
+    def test_rejects_non_integer_amount_even_with_valid_signature(self):
+        _, private = new_wallet()
+        recipient, _ = new_wallet()
+        tx = create_signed_transaction(private, recipient, COIN, 0)
+        tx["amount"] = str(COIN)
+        tx["signature"] = sign_transaction(private, tx)
+        from sibline.core import validate_transaction
+        self.assertFalse(validate_transaction(tx, {}, set()))
 
     def test_tampering_is_detected(self):
         _, _ = new_wallet()
