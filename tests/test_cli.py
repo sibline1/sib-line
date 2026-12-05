@@ -1,7 +1,9 @@
 import unittest
+from argparse import Namespace
+from unittest.mock import patch
 
-from sibline.cli import to_units, wallet_path
-from sibline.core import COIN
+from sibline.cli import command_mine, to_units, wallet_path
+from sibline.core import COIN, new_wallet
 
 
 class CliAmountTests(unittest.TestCase):
@@ -25,6 +27,16 @@ class CliAmountTests(unittest.TestCase):
     def test_rejects_negative_amount(self):
         with self.assertRaises(SystemExit):
             to_units("-1")
+
+    def test_mining_rejects_malformed_miner_address(self):
+        with self.assertRaises(SystemExit):
+            command_mine(Namespace(address="z" * 64))
+
+    def test_mining_refuses_invalid_existing_chain(self):
+        address, _ = new_wallet()
+        with patch("sibline.cli.load_chain", return_value=[{"height": 0}]):
+            with self.assertRaises(SystemExit):
+                command_mine(Namespace(address=address))
 
 
 if __name__ == "__main__":
