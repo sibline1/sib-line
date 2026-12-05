@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -49,6 +51,7 @@ def command_mine(args: argparse.Namespace) -> None:
     save_json(MEMPOOL_FILE, [])
     print(f"Mined block {block['height']}: {block['hash']}")
     print(f"Block reward: {format_sib(block['transactions'][0]['amount'])} SIB")
+    print("Restart connected nodes or use peer chain sync to distribute this block.")
 
 
 def command_send(args: argparse.Namespace) -> None:
@@ -92,6 +95,16 @@ def command_info(_: argparse.Namespace) -> None:
     print(f"PoW: SHA-256d, {POW_ZERO_HEX} leading hexadecimal zeroes (fixed devnet difficulty)")
 
 
+def command_node(args: argparse.Namespace) -> None:
+    from .node import Node
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    node = Node(host=args.host, port=args.port, peers=args.peer)
+    try:
+        asyncio.run(node.start())
+    except KeyboardInterrupt:
+        print("SIB node stopped.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sibline", description="Sib Line experimental PoW chain")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -116,6 +129,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=command_validate)
     p = sub.add_parser("info", help="show chain parameters")
     p.set_defaults(func=command_info)
+    p = sub.add_parser("node", help="run a development P2P node")
+    p.add_argument("--host", default="0.0.0.0")
+    p.add_argument("--port", type=int, default=18444)
+    p.add_argument("--peer", action="append", default=[], help="peer host:port (repeatable)")
+    p.set_defaults(func=command_node)
     return parser
 
 
