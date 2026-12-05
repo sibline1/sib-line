@@ -67,6 +67,11 @@ class CoreTests(unittest.TestCase):
         chain.append(replay_block)
         self.assertTrue(validate_chain(chain)[0])
 
+    def test_rejects_malformed_recipient_before_signing(self):
+        _, private = new_wallet()
+        with self.assertRaises(ValueError):
+            create_signed_transaction(private, "not-an-address", COIN, 0)
+
     def test_tampering_is_detected(self):
         _, _ = new_wallet()
         _, miner_private = new_wallet()
