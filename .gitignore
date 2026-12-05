@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+sibline-chain.json
+sibline-mempool.json
+wallets/
+.coverage
+.pytest_cache/
