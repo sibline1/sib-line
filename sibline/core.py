@@ -278,6 +278,10 @@ def mine_block(chain: list[dict[str, Any]], transactions: list[dict[str, Any]],
 
 def create_signed_transaction(private_hex: str, recipient: str,
                               amount: int, fee: int = 1_000) -> dict[str, Any]:
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("Transaction amount must be a positive integer number of satoshis")
+    if type(fee) is not int or fee < 0:
+        raise ValueError("Transaction fee must be a non-negative integer number of satoshis")
     try:
         if len(bytes.fromhex(recipient)) != 32:
             raise ValueError
