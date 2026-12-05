@@ -19,6 +19,8 @@ This document describes the current reference implementation. It is not a mainne
 - Hash: double SHA-256 (SHA-256d)
 - Target block interval: 600 seconds
 - Current prototype PoW: fixed requirement of four leading hexadecimal zeroes.
+- Maximum serialized block size: 1,000,000 bytes.
+- Maximum transactions per block: 1,000, including the coinbase transaction.
 - The prototype does not yet implement retargeting. The fixed target is for local experimentation only.
 
 ## Transactions and accounts
