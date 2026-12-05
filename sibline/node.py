@@ -20,6 +20,8 @@ PROTOCOL_VERSION = 1
 NETWORK_ID = "sibline-devnet-v1"
 MAX_MESSAGE_BYTES = 2 * 1024 * 1024
 MAX_CHAIN_BLOCKS = 100_000
+MAX_MEMPOOL_TRANSACTIONS = 10_000
+MAX_MEMPOOL_BYTES = 10 * 1024 * 1024
 log = logging.getLogger("sibline.node")
 
 
@@ -164,6 +166,10 @@ class Node:
             if not validate_transaction(tx, balances, seen):
                 raise ValueError("transaction failed signature or balance validation")
             pool = self.mempool()
+            if len(pool) >= MAX_MEMPOOL_TRANSACTIONS:
+                raise ValueError("mempool transaction limit reached")
+            if len(canonical(pool + [tx])) > MAX_MEMPOOL_BYTES:
+                raise ValueError("mempool byte limit reached")
             pool.append(tx)
             save_json(self.mempool_file, pool)
             await self.broadcast(message, exclude=writer)
