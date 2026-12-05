@@ -119,5 +119,31 @@ class NodeProtocolTests(unittest.TestCase):
                 self.assertEqual(node.mempool(), [])
         asyncio.run(scenario())
 
+
+    def test_concurrent_transactions_cannot_overspend_mempool_balance(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                chain_file = root / "chain.json"
+                mempool_file = root / "mempool.json"
+                sender, private = new_wallet()
+                recipient_a, _ = new_wallet()
+                recipient_b, _ = new_wallet()
+                chain = [genesis()]
+                chain.append(mine_block(chain, [], sender))
+                from sibline.core import save_json, create_signed_transaction
+                save_json(chain_file, chain)
+                tx_a = create_signed_transaction(private, recipient_a, 30 * 100_000_000, 0)
+                tx_b = create_signed_transaction(private, recipient_b, 30 * 100_000_000, 0)
+                node = Node(chain_file=chain_file, mempool_file=mempool_file)
+                results = await asyncio.gather(
+                    node._handle_message({"type": "transaction", "transaction": tx_a}, None),
+                    node._handle_message({"type": "transaction", "transaction": tx_b}, None),
+                    return_exceptions=True,
+                )
+                self.assertEqual(sum(result is None for result in results), 1)
+                self.assertEqual(len(node.mempool()), 1)
+        asyncio.run(scenario())
+
 if __name__ == "__main__":
     unittest.main()
