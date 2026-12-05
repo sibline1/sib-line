@@ -116,7 +116,7 @@ def state_at(chain: list[dict[str, Any]]) -> tuple[dict[str, int], int]:
             if index == 0:
                 amount = int(tx["amount"])
                 balances[tx["recipient"]] = balances.get(tx["recipient"], 0) + amount
-                issued += amount
+                issued += subsidy(int(block["height"]))
             else:
                 sender, recipient = tx["sender"], tx["recipient"]
                 amount, fee = int(tx["amount"]), int(tx["fee"])
@@ -136,6 +136,7 @@ def validate_transaction(tx: dict[str, Any], balances: dict[str, int],
                 and int(tx["amount"]) > 0
                 and isinstance(tx["recipient"], str)
                 and len(tx["recipient"]) == 64
+                and len(bytes.fromhex(tx["recipient"])) == 32
             )
         required = {"sender", "recipient", "amount", "fee", "nonce", "signature"}
         if set(tx) != required or not verify_transaction(tx):
@@ -169,6 +170,10 @@ def validate_chain(chain: list[dict[str, Any]]) -> tuple[bool, str]:
                 return False, f"Wrong height at block {expected_height}"
             if block["previous_hash"] != previous["hash"]:
                 return False, f"Broken previous-hash link at block {expected_height}"
+            if (not isinstance(block["timestamp"], int)
+                    or block["timestamp"] <= previous["timestamp"]
+                    or block["timestamp"] > int(time.time()) + 7_200):
+                return False, f"Invalid timestamp at height {expected_height}"
             if sha256d(canonical(unhashed)) != block_hash:
                 return False, f"Invalid block hash at height {expected_height}"
             if not block_hash.startswith("0" * POW_ZERO_HEX):
