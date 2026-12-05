@@ -1,6 +1,6 @@
 import unittest
 
-from sibline.cli import to_units
+from sibline.cli import to_units, wallet_path
 from sibline.core import COIN
 
 
@@ -17,6 +17,10 @@ class CliAmountTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             to_units("0")
         self.assertEqual(to_units("0", allow_zero=True), 0)
+
+    def test_wallet_name_cannot_escape_wallet_directory(self):
+        with self.assertRaises(SystemExit):
+            wallet_path("../../outside")
 
     def test_rejects_negative_amount(self):
         with self.assertRaises(SystemExit):
