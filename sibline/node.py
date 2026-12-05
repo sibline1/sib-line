@@ -42,6 +42,7 @@ class Node:
         self._writers: set[asyncio.StreamWriter] = set()
         self._server: asyncio.AbstractServer | None = None
         self._chain_lock = asyncio.Lock()
+        self._mempool_lock = asyncio.Lock()
 
     def chain(self) -> list[dict[str, Any]]:
         chain = load_json(self.chain_file, None)
@@ -155,23 +156,25 @@ class Node:
             tx = message.get("transaction")
             if not isinstance(tx, dict):
                 raise ValueError("invalid transaction")
-            balances, _ = state_at(self.chain())
-            seen: set[str] = {
-                transaction_id(existing)
-                for block in self.chain()[1:]
-                for existing in block["transactions"][1:]
-            }
-            for existing in self.mempool():
-                validate_transaction(existing, balances, seen)
-            if not validate_transaction(tx, balances, seen):
-                raise ValueError("transaction failed signature or balance validation")
-            pool = self.mempool()
-            if len(pool) >= MAX_MEMPOOL_TRANSACTIONS:
-                raise ValueError("mempool transaction limit reached")
-            if len(canonical(pool + [tx])) > MAX_MEMPOOL_BYTES:
-                raise ValueError("mempool byte limit reached")
-            pool.append(tx)
-            save_json(self.mempool_file, pool)
+            async with self._mempool_lock:
+                chain = self.chain()
+                balances, _ = state_at(chain)
+                seen: set[str] = {
+                    transaction_id(existing)
+                    for block in chain[1:]
+                    for existing in block["transactions"][1:]
+                }
+                pool = self.mempool()
+                for existing in pool:
+                    validate_transaction(existing, balances, seen)
+                if not validate_transaction(tx, balances, seen):
+                    raise ValueError("transaction failed signature or balance validation")
+                if len(pool) >= MAX_MEMPOOL_TRANSACTIONS:
+                    raise ValueError("mempool transaction limit reached")
+                if len(canonical(pool + [tx])) > MAX_MEMPOOL_BYTES:
+                    raise ValueError("mempool byte limit reached")
+                pool.append(tx)
+                save_json(self.mempool_file, pool)
             await self.broadcast(message, exclude=writer)
             return
         raise ValueError("unknown message type")
