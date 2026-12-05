@@ -218,7 +218,11 @@ def mine_block(chain: list[dict[str, Any]], transactions: list[dict[str, Any]],
                miner: str) -> dict[str, Any]:
     balances, _ = state_at(chain)
     valid: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    seen: set[str] = {
+        transaction_id(tx)
+        for historical_block in chain[1:]
+        for tx in historical_block["transactions"][1:]
+    }
     fees = 0
     for tx in transactions:
         if validate_transaction(tx, balances, seen):
