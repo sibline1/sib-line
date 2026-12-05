@@ -9,3 +9,7 @@ Do not publish exploitable vulnerabilities before maintainers have had a reasona
 ## Key safety
 
 The prototype wallet writes an unencrypted private key to a local JSON file. Anyone who obtains that file can control the associated test identity. Use disposable test keys only. Never commit wallet files or private keys.
+
+## Network safety
+
+The development TCP peer protocol has no peer authentication or transport encryption and has only basic message-size limits. Do not expose a node to the public internet or connect it to unknown peers. It is not hardened against denial-of-service, malicious peers, eclipse attacks, or malformed traffic beyond the current validation checks.
