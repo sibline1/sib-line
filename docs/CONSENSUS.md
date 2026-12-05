@@ -30,6 +30,6 @@ This document describes the current reference implementation. It is not a mainne
 
 ## Explicitly not implemented
 
-No peer-to-peer networking, peer discovery, fork choice / chain-work comparison, difficulty retargeting, timestamp median rules, fee policy, transaction expiry, persistent mempool policy, encrypted wallet, hardware wallet, RPC server, pruning, SPV, block explorer, or production-grade DoS protections are implemented.
+An early TCP peer protocol exists for development only. It supports a network/version handshake, basic chain exchange, and signed transaction relay, but has no peer authentication, encryption, discovery, robust reconnection, cumulative-chain-work fork choice, difficulty retargeting, timestamp median rules, fee policy, transaction expiry, persistent mempool policy, encrypted wallet, hardware wallet, RPC server, pruning, SPV, block explorer, or production-grade DoS protections.
 
 A network must not be advertised as decentralized or production-ready until these consensus and networking components have been independently designed, reviewed, implemented, and tested.
