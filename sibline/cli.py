@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+from decimal import Decimal, InvalidOperation
 import logging
 import os
 from pathlib import Path
@@ -12,6 +13,17 @@ from .core import (
     format_sib, load_chain, load_mempool, mine_block, new_wallet, save_json,
     validate_chain,
 )
+
+
+def to_units(value: str) -> int:
+    try:
+        amount = Decimal(value)
+    except InvalidOperation as exc:
+        raise SystemExit(f\"Invalid SIB amount: {value}\") from exc
+    scaled = amount * COIN
+    if not amount.is_finite() or amount <= 0 or scaled != scaled.to_integral_value():
+        raise SystemExit(\"Amount must be positive and have at most 8 decimal places.\")
+    return int(scaled)
 
 
 def wallet_path(name: str) -> Path:
@@ -119,8 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("send", help="queue a signed transaction")
     p.add_argument("--wallet", default="default")
     p.add_argument("--to", required=True)
-    p.add_argument("--amount", required=True, type=float)
-    p.add_argument("--fee", type=float, default=0.00001)
+    p.add_argument("--amount", required=True)
+    p.add_argument("--fee", default="0.00001")
     p.set_defaults(func=command_send)
     p = sub.add_parser("balance", help="show an address balance")
     p.add_argument("--address", required=True)
