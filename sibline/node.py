@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .core import (
-    CHAIN_FILE, MEMPOOL_FILE, canonical, load_json, save_json,
+    CHAIN_FILE, MEMPOOL_FILE, canonical, load_json, save_json, transaction_id,
     validate_chain, validate_transaction, state_at,
 )
 
@@ -147,7 +147,11 @@ class Node:
             if not isinstance(tx, dict):
                 raise ValueError("invalid transaction")
             balances, _ = state_at(self.chain())
-            seen: set[str] = set()
+            seen: set[str] = {
+                transaction_id(existing)
+                for block in self.chain()[1:]
+                for existing in block["transactions"][1:]
+            }
             for existing in self.mempool():
                 validate_transaction(existing, balances, seen)
             if not validate_transaction(tx, balances, seen):
