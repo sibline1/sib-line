@@ -56,9 +56,15 @@ def command_init(_: argparse.Namespace) -> None:
 
 
 def command_mine(args: argparse.Namespace) -> None:
-    if len(args.address) != 64:
+    try:
+        if len(args.address) != 64 or len(bytes.fromhex(args.address)) != 32:
+            raise ValueError
+    except (TypeError, ValueError):
         raise SystemExit("Miner address must be a 32-byte public-key hex string.")
     chain = load_chain()
+    valid, reason = validate_chain(chain)
+    if not valid:
+        raise SystemExit(f"Refusing to mine on an invalid chain: {reason}")
     mempool = load_mempool()
     block = mine_block(chain, mempool, args.address)
     chain.append(block)
