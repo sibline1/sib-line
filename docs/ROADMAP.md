@@ -7,6 +7,8 @@
 - [x] Local chain persistence and validation
 - [x] Miner subsidy and halving schedule
 - [x] Automated unit-test workflow
+- [x] Experimental unauthenticated TCP peer prototype (initial chain sync and transaction relay only)
+- [x] Basic monotonic and future block-timestamp checks
 - [ ] Independent code and consensus review
 
 ## v0.2 — testnet engineering
