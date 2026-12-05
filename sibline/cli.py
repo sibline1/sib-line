@@ -28,6 +28,8 @@ def to_units(value: str, allow_zero: bool = False) -> int:
 
 
 def wallet_path(name: str) -> Path:
+    if not name or len(name) > 32 or not all(ch.isalnum() or ch in "-_" for ch in name):
+        raise SystemExit("Wallet name may contain only letters, numbers, hyphens and underscores (max 32).")
     return WALLET_DIR / f"{name}.json"
 
 
