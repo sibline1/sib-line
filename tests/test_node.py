@@ -63,7 +63,7 @@ class NodeProtocolTests(unittest.TestCase):
                 reader, writer = await asyncio.open_connection("127.0.0.1", port)
                 await reader.readline()  # server hello
                 await reader.readline()  # server chain
-                writer.write((json.dumps({"type": "chain", "blocks": candidate}) + "\\n").encode())
+                writer.write((json.dumps({"type": "chain", "blocks": candidate}) + "\n").encode())
                 await writer.drain()
                 await reader.read()
                 writer.close()
