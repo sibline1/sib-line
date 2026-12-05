@@ -88,24 +88,31 @@ class Node:
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
         self._writers.add(writer)
+        handshake_complete = False
         try:
             await self._send(writer, {
                 "type": "hello", "network": NETWORK_ID, "version": PROTOCOL_VERSION
             })
             await self._send(writer, {"type": "chain", "blocks": self.chain()})
             while True:
-                raw = await reader.readline()
+                raw = await asyncio.wait_for(reader.readline(), timeout=30)
                 if not raw:
                     break
                 if len(raw) > MAX_MESSAGE_BYTES:
                     break
                 try:
                     message = json.loads(raw)
+                    if not handshake_complete:
+                        if not isinstance(message, dict) or message.get("type") != "hello":
+                            raise ValueError("peer handshake required before other messages")
+                        await self._handle_message(message, writer)
+                        handshake_complete = True
+                        continue
                     await self._handle_message(message, writer)
                 except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
                     log.warning("Rejected malformed peer message: %s", exc)
                     break
-        except (ConnectionError, asyncio.CancelledError):
+        except (ConnectionError, asyncio.CancelledError, asyncio.TimeoutError):
             pass
         finally:
             self._writers.discard(writer)
