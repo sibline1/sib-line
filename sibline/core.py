@@ -24,6 +24,8 @@ INITIAL_REWARD = 50 * COIN
 HALVING_INTERVAL = 210_000
 TARGET_BLOCK_SECONDS = 600
 POW_ZERO_HEX = 4
+MAX_BLOCK_BYTES = 1_000_000
+MAX_BLOCK_TRANSACTIONS = 1_000
 CHAIN_FILE = Path("sibline-chain.json")
 MEMPOOL_FILE = Path("sibline-mempool.json")
 WALLET_DIR = Path("wallets")
@@ -195,13 +197,19 @@ def validate_chain(chain: list[dict[str, Any]]) -> tuple[bool, str]:
                     or block["timestamp"] <= previous["timestamp"]
                     or block["timestamp"] > int(time.time()) + 7_200):
                 return False, f"Invalid timestamp at height {expected_height}"
-            if sha256d(canonical(unhashed)) != block_hash:
+            encoded_block = canonical(unhashed)
+            if len(encoded_block) > MAX_BLOCK_BYTES:
+                return False, f"Block exceeds size limit at height {expected_height}"
+            if sha256d(encoded_block) != block_hash:
                 return False, f"Invalid block hash at height {expected_height}"
             if not block_hash.startswith("0" * POW_ZERO_HEX):
                 return False, f"Insufficient proof of work at height {expected_height}"
             txs = block["transactions"]
-            if not isinstance(txs, list) or not txs or not isinstance(txs[0], dict) or txs[0].get("sender") != "COINBASE":
-                return False, f"Missing coinbase at height {expected_height}"
+            if (not isinstance(txs, list) or not txs
+                    or len(txs) > MAX_BLOCK_TRANSACTIONS
+                    or not isinstance(txs[0], dict)
+                    or txs[0].get("sender") != "COINBASE"):
+                return False, f"Invalid transaction count or missing coinbase at height {expected_height}"
             if len([t for t in txs if t["sender"] == "COINBASE"]) != 1:
                 return False, f"Multiple coinbase transactions at height {expected_height}"
             fees = 0
@@ -236,6 +244,8 @@ def mine_block(chain: list[dict[str, Any]], transactions: list[dict[str, Any]],
     }
     fees = 0
     for tx in transactions:
+        if len(valid) >= MAX_BLOCK_TRANSACTIONS - 1:
+            break
         if validate_transaction(tx, balances, seen):
             valid.append(tx)
             fees += int(tx["fee"])
@@ -251,6 +261,13 @@ def mine_block(chain: list[dict[str, Any]], transactions: list[dict[str, Any]],
         }] + valid,
         "nonce": 0,
     }
+    while len(canonical(block)) > MAX_BLOCK_BYTES and valid:
+        removed = valid.pop()
+        fees -= int(removed["fee"])
+        block["transactions"].pop()
+        block["transactions"][0]["amount"] -= int(removed["fee"])
+    if len(canonical(block)) > MAX_BLOCK_BYTES:
+        raise ValueError("Block header and coinbase exceed the maximum block size")
     while True:
         digest = sha256d(canonical(block))
         if digest.startswith("0" * POW_ZERO_HEX):
