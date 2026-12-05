@@ -147,10 +147,13 @@ def validate_transaction(tx: dict[str, Any], balances: dict[str, int],
         if type(tx["amount"]) is not int or type(tx["fee"]) is not int:
             return False
         amount, fee = tx["amount"], tx["fee"]
-        if (amount <= 0 or fee < 0 or not isinstance(tx["recipient"], str)
-                or len(tx["recipient"]) != 64
+        if (amount <= 0 or fee < 0
+                or not isinstance(tx["sender"], str) or len(tx["sender"]) != 64
+                or len(bytes.fromhex(tx["sender"])) != 32
+                or not isinstance(tx["recipient"], str) or len(tx["recipient"]) != 64
                 or len(bytes.fromhex(tx["recipient"])) != 32
-                or not isinstance(tx["nonce"], str) or len(tx["nonce"]) != 32):
+                or not isinstance(tx["nonce"], str) or len(tx["nonce"]) != 32
+                or len(bytes.fromhex(tx["nonce"])) != 16):
             return False
         txid = transaction_id(tx)
         if txid in seen or balances.get(tx["sender"], 0) < amount + fee:
@@ -172,15 +175,23 @@ def validate_chain(chain: list[dict[str, Any]]) -> tuple[bool, str]:
     previous = chain[0]
     for expected_height, block in enumerate(chain[1:], start=1):
         try:
+            if not isinstance(block, dict) or set(block) != {
+                "height", "previous_hash", "timestamp", "transactions", "nonce", "hash"
+            }:
+                return False, f"Unexpected block structure at height {expected_height}"
             block_hash = block["hash"]
             unhashed = {k: v for k, v in block.items() if k != "hash"}
+            if (not isinstance(block_hash, str) or len(block_hash) != 64
+                    or block_hash != block_hash.lower()
+                    or len(bytes.fromhex(block_hash)) != 32):
+                return False, f"Invalid block hash encoding at height {expected_height}"
             if type(block["height"]) is not int or block["height"] != expected_height:
                 return False, f"Wrong height at block {expected_height}"
             if type(block["nonce"]) is not int or block["nonce"] < 0:
                 return False, f"Invalid nonce at height {expected_height}"
             if block["previous_hash"] != previous["hash"]:
                 return False, f"Broken previous-hash link at block {expected_height}"
-            if (not isinstance(block["timestamp"], int)
+            if (type(block["timestamp"]) is not int
                     or block["timestamp"] <= previous["timestamp"]
                     or block["timestamp"] > int(time.time()) + 7_200):
                 return False, f"Invalid timestamp at height {expected_height}"
@@ -189,7 +200,7 @@ def validate_chain(chain: list[dict[str, Any]]) -> tuple[bool, str]:
             if not block_hash.startswith("0" * POW_ZERO_HEX):
                 return False, f"Insufficient proof of work at height {expected_height}"
             txs = block["transactions"]
-            if not txs or txs[0]["sender"] != "COINBASE":
+            if not isinstance(txs, list) or not txs or not isinstance(txs[0], dict) or txs[0].get("sender") != "COINBASE":
                 return False, f"Missing coinbase at height {expected_height}"
             if len([t for t in txs if t["sender"] == "COINBASE"]) != 1:
                 return False, f"Multiple coinbase transactions at height {expected_height}"
