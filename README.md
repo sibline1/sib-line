@@ -38,6 +38,12 @@ Mine a local block to the generated address:
     python -m sibline.cli balance --address YOUR_64_CHARACTER_ADDRESS
     python -m sibline.cli validate
 
+Start a development P2P node (default port 18444):
+
+    python -m sibline.cli node --port 18444
+
+Connect another node to it using `--peer HOST:18444`. The current P2P layer supports a version/network handshake, validated chain synchronization on connection, and signed transaction relay. It is an early development protocol: it has no peer authentication, encryption, peer discovery, robust reconnection, or production DoS protections. Do not expose it to untrusted networks.
+
 Run the tests:
 
     python -m unittest discover -s tests -v
@@ -46,9 +52,9 @@ See docs/ROADMAP.md for development gates.
 
 ## Development status
 
-**v0.1 local research prototype.** Implemented: local block storage, SHA-256d proof-of-work demonstration, fixed prototype difficulty, block subsidy and halving calculation, Ed25519-signed account transactions, basic balance accounting, chain validation, CLI commands, and automated tests.
+**v0.1 local research prototype.** Implemented: local block storage, SHA-256d proof-of-work demonstration, fixed prototype difficulty, block subsidy and halving calculation, Ed25519-signed account transactions, basic balance accounting, chain validation, an early TCP peer protocol for chain synchronization and transaction relay, CLI commands, and automated tests.
 
-Not implemented: peer-to-peer networking, multi-node consensus, chain-work fork choice, difficulty adjustment, production wallet security, RPC, block explorer, or production-grade protections. Consequently, this software does not yet create a decentralized or publicly usable cryptocurrency network.
+Not implemented: secure multi-node consensus, cumulative-chain-work fork choice, difficulty adjustment, peer discovery and authentication, encrypted wallet storage, RPC, block explorer, or production-grade protections. The current P2P layer is experimental and does not make this a decentralized or publicly usable cryptocurrency network.
 
 ## Principles
 
