@@ -1,6 +1,7 @@
 import asyncio
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from sibline.core import genesis, mine_block, new_wallet, validate_chain
@@ -75,6 +76,48 @@ class NodeProtocolTests(unittest.TestCase):
         import json
         asyncio.run(scenario())
 
+
+    def test_rejects_transaction_when_mempool_limit_is_reached(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                chain_file = root / "chain.json"
+                mempool_file = root / "mempool.json"
+                sender, private = new_wallet()
+                recipient, _ = new_wallet()
+                chain = [genesis()]
+                chain.append(mine_block(chain, [], sender))
+                from sibline.core import save_json, create_signed_transaction
+                save_json(chain_file, chain)
+                tx1 = create_signed_transaction(private, recipient, 1, 0)
+                tx2 = create_signed_transaction(private, recipient, 1, 0)
+                node = Node(chain_file=chain_file, mempool_file=mempool_file)
+                with patch("sibline.node.MAX_MEMPOOL_TRANSACTIONS", 1):
+                    await node._handle_message({"type": "transaction", "transaction": tx1}, None)
+                    with self.assertRaises(ValueError):
+                        await node._handle_message({"type": "transaction", "transaction": tx2}, None)
+                self.assertEqual(len(node.mempool()), 1)
+        asyncio.run(scenario())
+
+    def test_rejects_transaction_when_mempool_byte_limit_is_reached(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                chain_file = root / "chain.json"
+                mempool_file = root / "mempool.json"
+                sender, private = new_wallet()
+                recipient, _ = new_wallet()
+                chain = [genesis()]
+                chain.append(mine_block(chain, [], sender))
+                from sibline.core import save_json, create_signed_transaction, canonical
+                save_json(chain_file, chain)
+                tx = create_signed_transaction(private, recipient, 1, 0)
+                node = Node(chain_file=chain_file, mempool_file=mempool_file)
+                with patch("sibline.node.MAX_MEMPOOL_BYTES", len(canonical([tx])) - 1):
+                    with self.assertRaises(ValueError):
+                        await node._handle_message({"type": "transaction", "transaction": tx}, None)
+                self.assertEqual(node.mempool(), [])
+        asyncio.run(scenario())
 
 if __name__ == "__main__":
     unittest.main()
