@@ -42,7 +42,7 @@ Start a development P2P node (default port 18444):
 
     python -m sibline.cli node --port 18444
 
-Connect another node to it using `--peer HOST:18444`. The current P2P layer supports a version/network handshake, validated chain synchronization on connection, and signed transaction relay. It is an early development protocol: it has no peer authentication, encryption, peer discovery, robust reconnection, or production DoS protections. Do not expose it to untrusted networks.
+Connect another node to it using `--peer HOST:18444`. The current P2P layer supports a version/network handshake, validated chain synchronization on connection, signed transaction relay, and fixed per-node mempool limits (10,000 transactions / 10 MiB). It is an early development protocol: it has no peer authentication, encryption, peer discovery, robust reconnection, or production DoS protections. Do not expose it to untrusted networks.
 
 Run the tests:
 
