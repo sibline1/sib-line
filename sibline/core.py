@@ -250,6 +250,11 @@ def mine_block(chain: list[dict[str, Any]], transactions: list[dict[str, Any]],
 
 def create_signed_transaction(private_hex: str, recipient: str,
                               amount: int, fee: int = 1_000) -> dict[str, Any]:
+    try:
+        if len(bytes.fromhex(recipient)) != 32:
+            raise ValueError
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Recipient must be a 32-byte hexadecimal SIB address") from exc
     public = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(private_hex)).public_key()
     sender = public.public_bytes(
         encoding=serialization.Encoding.Raw,
