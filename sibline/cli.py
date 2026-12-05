@@ -71,11 +71,13 @@ def command_mine(args: argparse.Namespace) -> None:
 
 def command_send(args: argparse.Namespace) -> None:
     wallet = json.loads(wallet_path(args.wallet).read_text(encoding="utf-8"))
-    tx = create_signed_transaction(wallet["private_key"], args.to, int(args.amount * COIN), int(args.fee * COIN))
+    amount = to_units(args.amount)
+    fee = to_units(args.fee, allow_zero=True)
+    tx = create_signed_transaction(wallet["private_key"], args.to, amount, fee)
     mempool = load_mempool()
     mempool.append(tx)
     save_json(MEMPOOL_FILE, mempool)
-    print(f"Transaction queued: {args.to} amount={args.amount:.8f} SIB")
+    print(f"Transaction queued: {args.to} amount={format_sib(amount)} SIB (fee {format_sib(fee)} SIB)")
     print("It is not confirmed until included in a valid mined block.")
 
 
